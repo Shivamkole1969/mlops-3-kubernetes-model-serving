@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ml-serving-deployment
+  labels:
+    app: ml-serving
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: ml-serving
+  template:
+    metadata:
+      labels:
+        app: ml-serving
+    spec:
+      containers:
+      - name: ml-serving-container
+        image: mlops-serving:latest # In prod: gcr.io/my-project/mlops-serving:v1
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8000
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 5
+          periodSeconds: 15
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "512Mi"
+          limits:
+            cpu: "500m"
+            memory: "1Gi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ml-serving-service
+spec:
+  # Using LoadBalancer to expose externally. In Azure AKS or Google GKE, 
+  # this provisions a cloud-native Load Balancer forwarding to the pods.
+  type: LoadBalancer 
+  selector:
+    app: ml-serving
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 8000
